@@ -8,6 +8,12 @@ technique real institutions use (or should use) when releasing gene
 expression data for research while protecting individual participants from
 re-identification.
 
+> **Status:** a teaching demo of the Laplace mechanism on a small benchmark
+> dataset, not a DP guarantee for a real release. See *How to read the
+> membership inference result* below before citing the attack numbers. A later
+> project, [dp-synthetic-genomics](https://github.com/sepiaghost/dp-synthetic-genomics),
+> revisits this question with proper accounting and repeated runs.
+
 **The question this project answers:** How much statistical accuracy do you
 have to give up to protect participants from having their presence in a
 study detected — and how much protection do you actually get in return?
@@ -85,7 +91,7 @@ downloads like a TCGA-scale project.
 
 ## Results
 
-### Privacy Utility Tradeof
+### Privacy-utility tradeoff
 
 Applying the Laplace mechanism at seven privacy levels (ε = 0.1 to 10, plus 
 ε = ∞ as the no-privacy baseline) and re-running differential expression on 
@@ -124,24 +130,42 @@ genes flagged as significant at ε = 0.1, over five times the true count).
 | 10  | 0.480            |
 | ∞   | 1.000            |
 
-Without privacy protection, an attacker can perfectly determine whether a 
-given sample was part of the release (accuracy = 1.0). The moment any 
-Laplace noise is introduced — even at the weakest tested privacy budget 
-(ε = 10) — attack accuracy collapses to the random-guessing baseline 
-(0.48–0.52), and stays there across the entire range down to ε = 0.1.
+Without noise, the attacker is right every time (accuracy = 1.0). With any
+noise in the tested range, accuracy sits at chance (0.48 to 0.52).
 
-### Key Finding
+### How to read the membership inference result
 
-Privacy protection against membership inference is cheap: even light noise 
-defeats the attack almost completely, and accuracy never meaningfully rises 
-above chance at any tested ε. Statistical utility, by contrast, is 
-expensive and behaves unpredictably: recovery of true differentially 
-expressed genes stays poor (F1 < 0.06) across the entire tested range, and 
-does not improve smoothly as ε increases — noise-inflated false positives 
-can make weaker privacy settings look artificially "better" by recall alone 
-without being scientifically meaningful. This asymmetry — privacy is easy 
-to achieve, but preserving genuine scientific utility under it is hard and 
-non-trivial to measure correctly — is the central finding of this project.
+These numbers come from how the attack and the noise are set up, so they
+should not be read as "privacy is cheap":
+
+- **The no-noise baseline is 1.0 by construction.** The attacker knows both
+  candidate means exactly, so with no noise the released vector matches one of
+  them perfectly.
+- **The noise is far larger than one sample's effect.** Removing one of 8
+  samples moves each gene's mean by a small amount, while the Laplace noise on
+  each gene has scale `clip / ε`, set for a single count rather than for a
+  mean. Summed over thousands of genes, that one-sample signal is buried at
+  every ε tested, so accuracy near 0.5 is expected.
+- **The ε shown is per value, not per person.** Each released value gets its own
+  ε, and the budget is not composed across the thousands of genes released (see
+  *Scoping honesty* above). The total privacy loss for one participant is
+  therefore much larger than the ε in the table, so these results do not show a
+  strong guarantee at low cost either.
+
+A fair test would calibrate noise to the sensitivity of the released mean,
+compose the budget across genes (or release fewer statistics), and use an
+attacker that does not need exact knowledge of both candidate means.
+
+### Takeaways
+
+- The utility result stands as a demonstration: with noise added
+  independently to every count, recovery of the true differentially expressed
+  genes is poor (F1 < 0.06) across the tested range, and it does not improve
+  smoothly as ε grows, because noise-inflated false positives can make weaker
+  privacy look "better" by recall alone.
+- The attack result shows the mechanism working in a toy setting, not the real
+  cost of privacy. Measuring that properly needs per-person accounting, which
+  this project leaves out.
 
 
 ![Privacy-utility tradeoff](figures/privacy_utility_tradeoff.png)
